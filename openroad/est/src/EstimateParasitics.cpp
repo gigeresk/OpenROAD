@@ -1074,8 +1074,15 @@ void EstimateParasitics::estimateWireParasitic(
   if (arc_delay_calc == nullptr) {
     arc_delay_calc = arc_delay_calc_;
   }
+  // In the hierarchical flow a Net* can be a dbModNet (net(pin) prefers the
+  // modnet). staToDb() returns nullptr for it, so estimate the flat net.
+  odb::dbNet* db_net = db_network_->findFlatDbNet(net);
+  if (db_net == nullptr) {
+    return;
+  }
+  net = db_network_->dbToSta(db_net);
   if (!network_->isPower(net) && !network_->isGround(net)
-      && !db_network_->staToDb(net)->isSpecial()) {
+      && !db_net->isSpecial()) {
     if (isPadNet(net)) {
       // When an input port drives a pad instance with huge input
       // cap the elmore delay is gigantic. Annotate with zero
