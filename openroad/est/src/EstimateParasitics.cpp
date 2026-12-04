@@ -655,10 +655,27 @@ void EstimateParasitics::estimateParasitics(
       estimateWireParasitics(spef_writer.get());
       parasitics_src_ = ParasiticsSrc::kPlacement;
       break;
-    case ParasiticsSrc::kGlobalRouting:
+    case ParasiticsSrc::kGlobalRouting: {
       estimateGlobalRouteRC(spef_writer.get());
       parasitics_src_ = ParasiticsSrc::kGlobalRouting;
+      // The full estimate above re-made parasitics for every routed net, so
+      // those nets are no longer invalid (as estimateWireParasitics does for
+      // placement). Otherwise a netlist edit made outside an incremental
+      // guard, e.g. dbInst::swapMaster from Tcl, leaves them invalid and the
+      // next repair_timing fails with EST-0104. Nets with no route stay
+      // invalid.
+      auto& routes = global_router_->getRoutes();
+      for (auto it = parasitics_invalid_.begin();
+           it != parasitics_invalid_.end();) {
+        auto route = routes.find(db_network_->staToDb(*it));
+        if (route != routes.end() && !route->second.empty()) {
+          it = parasitics_invalid_.erase(it);
+        } else {
+          ++it;
+        }
+      }
       break;
+    }
     case ParasiticsSrc::kDetailedRouting:
       // TODO: call rcx to extract parasitics and load them to STA
       parasitics_src_ = ParasiticsSrc::kDetailedRouting;
